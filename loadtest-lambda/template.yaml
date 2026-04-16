@@ -1,0 +1,46 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "Load test worker Lambda"
+
+Resources:
+  WorkerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: agentcore-loadtest-worker-role
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: InvokeAgentCore
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: bedrock-agentcore:InvokeAgentRuntime
+                Resource: "*"
+
+  WorkerFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: agentcore-loadtest-worker
+      Runtime: python3.12
+      Handler: worker.handler
+      Role: !GetAtt WorkerRole.Arn
+      Timeout: 30
+      MemorySize: 128
+      Code:
+        ZipFile: |
+          # placeholder - deployed via aws lambda update-function-code
+          def handler(event, context):
+              pass
+
+Outputs:
+  WorkerFunctionName:
+    Value: !Ref WorkerFunction
+  WorkerFunctionArn:
+    Value: !GetAtt WorkerFunction.Arn

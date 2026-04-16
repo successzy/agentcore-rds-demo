@@ -1,0 +1,3 @@
+bedrock-agentcore
+pymysql
+boto3

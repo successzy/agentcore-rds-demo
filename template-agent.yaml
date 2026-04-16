@@ -1,0 +1,76 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "Agent stack: AgentCore Runtime with VPC networking"
+
+Parameters:
+  DBPassword:
+    Type: String
+    NoEcho: true
+    MinLength: 8
+    Description: RDS master password
+  ContainerUri:
+    Type: String
+    Description: ECR image URI for the agent
+
+Resources:
+  # ============ AgentCore Runtime IAM Role ============
+  AgentCoreRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: agentcore-rds-demo-role
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: bedrock-agentcore.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonBedrockFullAccess
+      Policies:
+        - PolicyName: ECRPull
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - ecr:GetDownloadUrlForLayer
+                  - ecr:BatchGetImage
+                  - ecr:GetAuthorizationToken
+                Resource: "*"
+
+  # ============ AgentCore Runtime ============
+  AgentCoreRuntime:
+    Type: AWS::BedrockAgentCore::Runtime
+    Properties:
+      AgentRuntimeName: agentcore_rds_demo
+      Description: "Agent that queries RDS MySQL in private subnet"
+      RoleArn: !GetAtt AgentCoreRole.Arn
+      ProtocolConfiguration: HTTP
+      AuthorizerConfiguration:
+        CustomJWTAuthorizer:
+          DiscoveryUrl: !ImportValue agentcore-rds-CognitoDiscoveryUrl
+          AllowedAudience:
+            - !ImportValue agentcore-rds-CognitoAppClientId
+      AgentRuntimeArtifact:
+        ContainerConfiguration:
+          ContainerUri: !Ref ContainerUri
+      NetworkConfiguration:
+        NetworkMode: VPC
+        NetworkModeConfig:
+          Subnets:
+            - !ImportValue agentcore-rds-PrivateSubnetAId
+            - !ImportValue agentcore-rds-PrivateSubnetBId
+          SecurityGroups:
+            - !ImportValue agentcore-rds-AgentCoreSGId
+      EnvironmentVariables:
+        DB_HOST: !ImportValue agentcore-rds-RDSEndpoint
+        DB_PORT: !ImportValue agentcore-rds-RDSPort
+        DB_USER: admin
+        DB_PASSWORD: !Ref DBPassword
+        DB_NAME: demodb
+
+Outputs:
+  AgentCoreRuntimeArn:
+    Value: !GetAtt AgentCoreRuntime.AgentRuntimeArn
+  AgentCoreRuntimeId:
+    Value: !GetAtt AgentCoreRuntime.AgentRuntimeId
